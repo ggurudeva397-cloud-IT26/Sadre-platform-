@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  nginx_gateway:
+    image: nginx:1.25-alpine
+    container_name: pathfinder_nginx_gateway
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend_app
+
+  backend_app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pathfinder_backend_prod
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://pathfinder_user:secretpass@postgres_db:5432/pathfinder_db
+      - REDIS_URL=redis://redis_cache:6379/0
+      - JWT_SECRET=super_secret_jwt_key_2026_enterprise_production_ready
+    depends_on:
+      - postgres_db
+      - redis_cache
+
+  postgres_db:
+    image: postgres:16-alpine
+    container_name: pathfinder_postgres_prod
+    environment:
+      - POSTGRES_USER=pathfinder_user
+      - POSTGRES_PASSWORD=secretpass
+      - POSTGRES_DB=pathfinder_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+
+  redis_cache:
+    image: redis:7.2-alpine
+    container_name: pathfinder_redis_prod
+    ports:
+      - "6379:6379"
+
+volumes:
+  postgres_prod_data:
